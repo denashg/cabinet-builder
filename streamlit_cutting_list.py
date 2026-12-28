@@ -1,16 +1,16 @@
 # -------------------------------------------------
-# streamlit_cutting_list.py   (full UI with library CRUD)
+# streamlit_cutting_list.py   (full UI, fixed)
 # -------------------------------------------------
 import streamlit as st
 import csv
 import pandas as pd
 from dataclasses import dataclass
 from typing import List, Dict, Any
-import unit_library          # <-- import the library module
-unit_library.init_db()       # create / seed the DB once
+import unit_library          # <--- FIXED: ensure unit_library.py is next to this file
+unit_library.init_db()       # <--- FIXED: creates the SQLite library DB
 
 # -----------------------------------------------------------------
-# Shared dataclass (same as before)
+# Shared dataclass (unchanged)
 # -----------------------------------------------------------------
 @dataclass
 class Cabinet:
@@ -20,15 +20,11 @@ class Cabinet:
     depth: float          # mm
     material: str = "Plywood"
     cabinet_type: str = "custom"
-    # -----------------------------------------------------------------
-    # Optional traceability field – stores the library id if the cabinet
-    # came from the standard‑unit library.  None for manually added cabinets.
-    # -----------------------------------------------------------------
-    library_id: int | None = None
+    library_id: int | None = None   # optional traceability
 
 
 # -----------------------------------------------------------------
-# Helper: turn a DB row into a Cabinet (also records the library id)
+# Helper: turn a DB row into a Cabinet (unchanged)
 # -----------------------------------------------------------------
 def cabinet_from_standard(unit_dict: dict, quantity: int = 1) -> List[Cabinet]:
     """Return `quantity` copies of a Cabinet built from the DB row."""
@@ -41,14 +37,14 @@ def cabinet_from_standard(unit_dict: dict, quantity: int = 1) -> List[Cabinet]:
             depth=unit_dict["depth"],
             material=unit_dict.get("material", "Plywood"),
             cabinet_type=unit_dict.get("cabinet_type", "standard"),
-            library_id=unit_dict["id"],          # <-- remember where it came from
+            library_id=unit_dict["id"],   # remember where it came from
         )
         cabinets.append(cab)
     return cabinets
 
 
 # -----------------------------------------------------------------
-# Thickness‑aware cutting list (unchanged apart from using the new Cabinet)
+# Thickness‑aware cutting list (unchanged)
 # -----------------------------------------------------------------
 def calculate_cutting_pieces(cabinet: Cabinet,
                              material_thickness: float = 16.0) -> List[Dict[str, Any]]:
@@ -108,14 +104,14 @@ def calculate_cutting_pieces(cabinet: Cabinet,
     return pieces
 
 
-# -----------------------------------------------------------------
+# -------------------------------------------------
 # Streamlit page setup
-# -----------------------------------------------------------------
+# -------------------------------------------------
 st.set_page_config(page_title="Kitchen Cutting List", layout="wide")
 st.title("🪑 Kitchen Cutting List Generator")
 st.caption("Create cutting lists for a full kitchen layout")
 
-# Initialise session state (cabinets list + optional library trace)
+# Initialise session state (cabinets list)
 if "cabinets" not in st.session_state:
     st.session_state.cabinets: List[Cabinet] = []
 
@@ -153,7 +149,7 @@ if library_action == "View & Add Units":
             st.sidebar.success(f"Added {qty} × {selected_name} **to layout**")
         else:
             st.sidebar.success(f"Added {qty} × {selected_name} (library only)")
-        st.experimental_rerun()   # refresh the UI
+        st.rerun()                     # <--- FIXED: replaced experimental_rerun
 
 # -----------------------------------------------------------------
 # ------- Add New Unit ------------------------------------------------
@@ -183,7 +179,7 @@ elif library_action == "Add New Unit":
                     quantity=1)
                 st.session_state.cabinets.extend(added)
                 st.sidebar.info("↗️ Also added to layout")
-            st.experimental_rerun()
+            st.rerun()                     # <--- FIXED
 
 # -----------------------------------------------------------------
 # ------- Edit / Delete Unit -----------------------------------------
@@ -192,8 +188,7 @@ else:  # Edit / Delete Unit
     st.sidebar.subheader("Edit or remove existing units")
     units = unit_library.get_all_units()
 
-    # Simple editable table – we use st.data_editor (available >=1.24)
-    # We allow editing name, width, height, depth, material, type.
+    # Editable table – st.data_editor (available >=1.24)
     edited = st.data_editor(
         units,
         column_config={
@@ -216,7 +211,7 @@ else:  # Edit / Delete Unit
                 row.id, row.name, row.width, row.height,
                 row.depth, row.material, row.cabinet_type)
         st.sidebar.success("✅ Library updated")
-        st.experimental_rerun()
+        st.rerun()                     # <--- FIXED
 
     # ----- Delete single row -------------------------------------------------
     if units:
@@ -229,12 +224,11 @@ else:  # Edit / Delete Unit
         if st.sidebar.button("🗑️ Delete selected"):
             unit_library.delete_standard_unit(del_id)
             st.sidebar.success("✅ Unit deleted")
-            st.experimental_rerun()
+            st.rerun()                     # <--- FIXED
 
 
 # -----------------------------------------------------------------
-# 2️⃣  Manual add‑a‑cabinet form (ad‑hoc cabinets) – unchanged except
-#     we now also store the `library_id` field (None for manual ones)
+# 2️⃣  Manual add‑a‑cabinet form (ad‑hoc cabinets) – unchanged
 # -----------------------------------------------------------------
 with st.form(key="cabinet_form", clear_on_submit=True):
     col1, col2 = st.columns(2)
@@ -263,9 +257,7 @@ with st.form(key="cabinet_form", clear_on_submit=True):
 
 
 # -----------------------------------------------------------------
-# 3️⃣  Generate cutting list (uses the thickness spinner & the full
-#     cabinets list – now may contain library‑origin cabinets, manual
-#     cabinets, or a mixture)
+# 3️⃣  Generate cutting list (uses st.rerun where needed)
 # -----------------------------------------------------------------
 if st.session_state.cabinets:
     thickness = st.number_input(
