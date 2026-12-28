@@ -1,4 +1,6 @@
-# cutting_list_app.py
+# -------------------------------------------------
+# cutting_list_app.py   (CLI version – included for reference)
+# -------------------------------------------------
 import csv
 from dataclasses import dataclass, field
 from typing import List, Dict, Any
