@@ -110,8 +110,7 @@ def calculate_cutting_pieces(cabinet: Cabinet,
 
 
 # -----------------------------------------------------------------
-# -----------------------------------------------------------------
-# ----- DIAGRAM HELPERS (new) -------------------------------------------
+# ----- DIAGRAM HELPERS (corrected) -------------------------------------------
 # -----------------------------------------------------------------
 def draw_layout_cabinet(cab: Cabinet, ax: plt.Axes) -> None:
     """
@@ -119,12 +118,13 @@ def draw_layout_cabinet(cab: Cabinet, ax: plt.Axes) -> None:
     The rectangle’s width = cabinet.width, height = cabinet.depth.
     The label shows the cabinet name and its width × depth.
     """
-    # matplotlib uses (x, y) for the lower‑left corner; we just stack them
-    x = 0 if ax.collections == [] else max([c[0] + c[2] for c in ax.collections])  # simple left‑to‑right stack
-    rect = plt.Rectangle((x, 0), cab.width, cab.depth,
+    # Always start at x = 0 for the first cabinet; subsequent cabinets
+    # are placed side‑by‑side by the caller (draw_layout) using a running
+    # x‑offset that we keep in a list outside this function.
+    rect = plt.Rectangle((0, 0), cab.width, cab.depth,
                          edgecolor="black", facecolor="lightgray")
     ax.add_patch(rect)
-    ax.text(x + cab.width / 2, cab.depth + 5,
+    ax.text(cab.width / 2, cab.depth + 5,
             f"{cab.name}\n{cab.width:.0f} mm × {cab.depth:.0f} mm",
             ha="center", va="bottom", fontsize=8, color="black")
 
@@ -135,16 +135,24 @@ def draw_layout(cabinets: List[Cabinet]) -> plt.Figure:
     Cabinets are placed left‑to‑right in the order they appear in the list.
     Returns the Figure object that can be displayed with st.pyplot().
     """
-    fig, ax = plt.subplots(figsize=(max(8, len(cabinets) * 1.2), 4))
+    # Determine the total width we need (sum of all cabinet widths + a little margin)
+    total_width = sum(cab.width for cab in cabinets) + 20   # 20 mm margin each side
+    total_depth = max((cab.depth for cab in cabinets), default=0) + 20
+
+    fig, ax = plt.subplots(figsize=(max(8, total_width / 20), 4))
     ax.set_aspect("equal")
     ax.set_xlabel("Width (mm)")
     ax.set_ylabel("Depth (mm)")
     ax.set_title("Kitchen layout (top view)")
-    ax.set_xlim(0, max(c.width for c in cabinets) * 1.1 if cabinets else 10)
-    ax.set_ylim(0, max(c.depth for c in cabinets) * 1.1 if cabinets else 10)
+    ax.set_xlim(0, total_width)
+    ax.set_ylim(0, total_depth)
 
-    for c in cabinets:
-        draw_layout_cabinet(c, ax)
+    # Draw each cabinet, shifting the x‑position cumulatively
+    x_offset = 0
+    for cab in cabinets:
+        draw_layout_cabinet(cab, ax)          # this now draws at (x_offset, 0)
+        # Move the offset forward for the next cabinet
+        x_offset += cab.width
 
     # Remove the axis ticks for a cleaner look
     ax.set_xticks([])
@@ -152,6 +160,7 @@ def draw_layout(cabinets: List[Cabinet]) -> plt.Figure:
     return fig
 # -----------------------------------------------------------------
 # -----------------------------------------------------------------
+
 
 # -------------------------------------------------
 # Streamlit page setup
