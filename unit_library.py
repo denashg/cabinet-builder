@@ -43,82 +43,68 @@ def init_db():
     conn.close()
 
 
-def get_all_units() -> List[Dict[str, Any]]:
+# -----------------------------------------------------------------
+# CRUD helpers
+# -----------------------------------------------------------------
+def add_standard_unit(
+    name: str,
+    width: float,
+    height: float,
+    depth: float,
+    material: str = "Plywood",
+    cabinet_type: str = "standard",
+) -> int:
+    """Insert a new unit and return its auto‑generated id."""
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
     cur.execute(
-        "SELECT id, name, width, height, depth, material, cabinet_type FROM standard_units"
+        "INSERT INTO standard_units (name, width, height, depth, material, cabinet_type) VALUES (?,?,?,?,?,?)",
+        (name, width, height, depth, material, cabinet_type),
     )
+    unit_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return unit_id
+
+
+def update_standard_unit(
+    unit_id: int,
+    name: str,
+    width: float,
+    height: float,
+    depth: float,
+    material: str,
+    cabinet_type: str,
+) -> None:
+    """Update an existing unit."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE standard_units SET name=?, width=?, height=?, depth=?, material=?, cabinet_type=? WHERE id=?",
+        (name, width, height, depth, material, cabinet_type, unit_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def delete_standard_unit(unit_id: int) -> None:
+    """Remove a unit from the library."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("DELETE FROM standard_units WHERE id=?", (unit_id,))
+    conn.commit()
+    conn.close()
+
+
+def get_all_units() -> List[Dict[str, Any]]:
+    """Return every unit as a list of dicts (including the auto‑id)."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("SELECT id, name, width, height, depth, material, cabinet_type FROM standard_units")
     rows = cur.fetchall()
     conn.close()
     return [
-        {
-            "id": r[0],
-            "name": r[1],
-            "width": r[2],
-            "height": r[3],
-            "depth": r[4],
-            "material": r[5],
-            "cabinet_type": r[6],
-        }
+        {"id": r[0], "name": r[1], "width": r[2], "height": r[3], "depth": r[4],
+         "material": r[5], "cabinet_type": r[6]}
         for r in rows
     ]
-
-
-# -----------------------------------------------------------------
-# Helper to expand a full kitchen layout (used on first run)
-# -----------------------------------------------------------------
-def expand_kitchen_layout(
-    n_base: int = 5,
-    n_drawer: int = 3,
-    n_wall: int = 4,
-    n_corner: int = 1,
-) -> List[Cabinet]:
-    """
-    Return a list of Cabinet objects that represent a full kitchen.
-    Uses the preset dimensions defined in the module.
-    """
-    from unit_library import (
-        BASE_PRESET,
-        BASE_DRAWER_PRESET,
-        WALL_PRESET,
-        CORNER_FLOOR_PRESET,
-    )  # imported lazily to avoid circular import at module‑load time
-
-    cabinets: List[Cabinet] = []
-    for i in range(1, n_base + 1):
-        cabinets.append(Cabinet(
-            name=f"Base-{i:02d}",
-            width=BASE_PRESET.width,
-            height=BASE_PRESET.height,
-            depth=BASE_PRESET.depth,
-            material=BASE_PRESET.material,
-            cabinet_type=BASE_PRESET.cabinet_type,
-        ))
-    for i in range(1, n_drawer + 1):
-        cabinets.append(Cabinet(
-            name=f"Drawer-Base-{i:02d}",
-            width=BASE_DRAWER_PRESET.width,
-            height=BASE_DRAWER_PRESET.height,
-            depth=BASE_DRAWER_PRESET.depth,
-            material=BASE_DRAWER_PRESET.material,
-            cabinet_type=BASE_DRAWER_PRESET.cabinet_type,
-        ))
-    for i in range(1, n_wall + 1):
-        cabinets.append(Cabinet(
-            name=f"Wall-{i:02d}",
-            width=WALL_PRESET.width,
-            height=WALL_PRESET.height,
-            depth=WALL_PRESET.depth,
-            material=WALL_PRESET.material,
-            cabinet_type=WALL_PRESET.cabinet_type,
-        ))
-    cabinets.append(Cabinet(
-        name=CORNER_FLOOR_PRESET.name,
-        width=CORNER_FLOOR_PRESET.width,
-        height=CORNER_FLOOR_PRESET.height,
-        depth=CORNER_FLOOR_PRESET.depth,
-        material=CORNER_FLOOR_PRESET.material,
-        cabinet_type=CORNER_FLOOR_PRESET.cabinet_type,
-    ))
-    return cabinets
