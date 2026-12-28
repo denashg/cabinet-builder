@@ -60,7 +60,8 @@ if "cabinets" not in st.session_state:
 with st.form(key="cabinet_form", clear_on_submit=True):
     col1, col2 = st.columns(2)
     with col1:
-        name = st.text_input("Cabinet name", placeholdere.g., "Base 60")
+        # FIXED: placeholder="Base 60" instead of placeholdere.g.
+        name = st.text_input("Cabinet name", placeholder="Base 60")
         width = st.number_input("Width (mm)", min_value=0.1, step=10.0, value=600.0)
         height = st.number_input("Height (mm)", min_value=0.1, step=10.0, value=800.0)
     with col2:
