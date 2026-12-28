@@ -1,13 +1,18 @@
 # -------------------------------------------------
-# streamlit_cutting_list.py   (full UI, fixed)
+# streamlit_cutting_list.py   (full UI + layout diagram)
 # -------------------------------------------------
 import streamlit as st
 import csv
 import pandas as pd
 from dataclasses import dataclass
 from typing import List, Dict, Any
-import unit_library          # <--- FIXED: ensure unit_library.py is next to this file
-unit_library.init_db()       # <--- FIXED: creates the SQLite library DB
+import unit_library          # make sure unit_library.py is next to this file
+unit_library.init_db()
+
+# -----------------------------------------------------------------
+# Matplotlib for the diagram (add this import at the top)
+# -----------------------------------------------------------------
+import matplotlib.pyplot as plt
 
 # -----------------------------------------------------------------
 # Shared dataclass (unchanged)
@@ -20,7 +25,7 @@ class Cabinet:
     depth: float          # mm
     material: str = "Plywood"
     cabinet_type: str = "custom"
-    library_id: int | None = None   # optional traceability
+    library_id: int | None = None
 
 
 # -----------------------------------------------------------------
@@ -37,7 +42,7 @@ def cabinet_from_standard(unit_dict: dict, quantity: int = 1) -> List[Cabinet]:
             depth=unit_dict["depth"],
             material=unit_dict.get("material", "Plywood"),
             cabinet_type=unit_dict.get("cabinet_type", "standard"),
-            library_id=unit_dict["id"],   # remember where it came from
+            library_id=unit_dict["id"],
         )
         cabinets.append(cab)
     return cabinets
@@ -104,6 +109,50 @@ def calculate_cutting_pieces(cabinet: Cabinet,
     return pieces
 
 
+# -----------------------------------------------------------------
+# -----------------------------------------------------------------
+# ----- DIAGRAM HELPERS (new) -------------------------------------------
+# -----------------------------------------------------------------
+def draw_layout_cabinet(cab: Cabinet, ax: plt.Axes) -> None:
+    """
+    Draw a single cabinet as a rectangle on the given Axes.
+    The rectangle’s width = cabinet.width, height = cabinet.depth.
+    The label shows the cabinet name and its width × depth.
+    """
+    # matplotlib uses (x, y) for the lower‑left corner; we just stack them
+    x = 0 if ax.collections == [] else max([c[0] + c[2] for c in ax.collections])  # simple left‑to‑right stack
+    rect = plt.Rectangle((x, 0), cab.width, cab.depth,
+                         edgecolor="black", facecolor="lightgray")
+    ax.add_patch(rect)
+    ax.text(x + cab.width / 2, cab.depth + 5,
+            f"{cab.name}\n{cab.width:.0f} mm × {cab.depth:.0f} mm",
+            ha="center", va="bottom", fontsize=8, color="black")
+
+
+def draw_layout(cabinets: List[Cabinet]) -> plt.Figure:
+    """
+    Create a matplotlib figure that shows a top‑view layout of the cabinets.
+    Cabinets are placed left‑to‑right in the order they appear in the list.
+    Returns the Figure object that can be displayed with st.pyplot().
+    """
+    fig, ax = plt.subplots(figsize=(max(8, len(cabinets) * 1.2), 4))
+    ax.set_aspect("equal")
+    ax.set_xlabel("Width (mm)")
+    ax.set_ylabel("Depth (mm)")
+    ax.set_title("Kitchen layout (top view)")
+    ax.set_xlim(0, max(c.width for c in cabinets) * 1.1 if cabinets else 10)
+    ax.set_ylim(0, max(c.depth for c in cabinets) * 1.1 if cabinets else 10)
+
+    for c in cabinets:
+        draw_layout_cabinet(c, ax)
+
+    # Remove the axis ticks for a cleaner look
+    ax.set_xticks([])
+    ax.set_yticks([])
+    return fig
+# -----------------------------------------------------------------
+# -----------------------------------------------------------------
+
 # -------------------------------------------------
 # Streamlit page setup
 # -------------------------------------------------
@@ -116,22 +165,17 @@ if "cabinets" not in st.session_state:
     st.session_state.cabinets: List[Cabinet] = []
 
 # -----------------------------------------------------------------
-# 1️⃣  Library‑management sidebar section
+# 1️⃣  Library‑management sidebar section (same as before)
 # -----------------------------------------------------------------
 st.sidebar.header("📚 Standard Unit Library")
-units = unit_library.get_all_units()          # list of dicts
+units = unit_library.get_all_units()
 
-# -----------------------------------------------------------------
-# Radio to choose the action we want to perform
-# -----------------------------------------------------------------
 library_action = st.sidebar.radio(
     "Action",
     ["View & Add Units", "Add New Unit", "Edit / Delete Unit"]
 )
 
-# -----------------------------------------------------------------
-# ------- View & Add Units (default) --------------------------------
-# -----------------------------------------------------------------
+# ------- View & Add Units -------------------------------------------------
 if library_action == "View & Add Units":
     selected_name = st.sidebar.selectbox(
         "Choose a cabinet type",
@@ -149,11 +193,9 @@ if library_action == "View & Add Units":
             st.sidebar.success(f"Added {qty} × {selected_name} **to layout**")
         else:
             st.sidebar.success(f"Added {qty} × {selected_name} (library only)")
-        st.rerun()                     # <--- FIXED: replaced experimental_rerun
+        st.rerun()                     # <-- FIXED
 
-# -----------------------------------------------------------------
-# ------- Add New Unit ------------------------------------------------
-# -----------------------------------------------------------------
+# ------- Add New Unit -----------------------------------------------------
 elif library_action == "Add New Unit":
     st.sidebar.subheader("Add a brand‑new standard unit")
     with st.sidebar.form(key="new_unit_form"):
@@ -170,7 +212,6 @@ elif library_action == "Add New Unit":
                 name, width, height, depth, material, ctype)
             st.sidebar.success(f"✅ Unit '{name}' added (id={new_id})")
 
-            # optional: add one copy straight to the layout
             if st.checkbox("Also add 1 copy to the current layout", value=False):
                 added = cabinet_from_standard(
                     {"id": new_id, "name": name, "width": width,
@@ -179,16 +220,13 @@ elif library_action == "Add New Unit":
                     quantity=1)
                 st.session_state.cabinets.extend(added)
                 st.sidebar.info("↗️ Also added to layout")
-            st.rerun()                     # <--- FIXED
+            st.rerun()                     # <-- FIXED
 
-# -----------------------------------------------------------------
-# ------- Edit / Delete Unit -----------------------------------------
-# -----------------------------------------------------------------
+# ------- Edit / Delete Unit -----------------------------------------------
 else:  # Edit / Delete Unit
     st.sidebar.subheader("Edit or remove existing units")
     units = unit_library.get_all_units()
 
-    # Editable table – st.data_editor (available >=1.24)
     edited = st.data_editor(
         units,
         column_config={
@@ -211,9 +249,8 @@ else:  # Edit / Delete Unit
                 row.id, row.name, row.width, row.height,
                 row.depth, row.material, row.cabinet_type)
         st.sidebar.success("✅ Library updated")
-        st.rerun()                     # <--- FIXED
+        st.rerun()                     # <-- FIXED
 
-    # ----- Delete single row -------------------------------------------------
     if units:
         st.sidebar.markdown("**Delete**")
         del_id = st.sidebar.selectbox(
@@ -224,7 +261,7 @@ else:  # Edit / Delete Unit
         if st.sidebar.button("🗑️ Delete selected"):
             unit_library.delete_standard_unit(del_id)
             st.sidebar.success("✅ Unit deleted")
-            st.rerun()                     # <--- FIXED
+            st.rerun()                     # <-- FIXED
 
 
 # -----------------------------------------------------------------
@@ -250,14 +287,25 @@ with st.form(key="cabinet_form", clear_on_submit=True):
             depth=depth,
             material=material.strip() or "Plywood",
             cabinet_type=ctype,
-            library_id=None,               # manual cabinets have no library id
+            library_id=None,
         )
         st.session_state.cabinets.append(cab)
         st.success(f"✅ '{name}' added")
 
 
 # -----------------------------------------------------------------
-# 3️⃣  Generate cutting list (uses st.rerun where needed)
+# 3️⃣  **Layout diagram** – new section
+# -----------------------------------------------------------------
+st.subheader("📐 Current kitchen layout (top view)")
+if st.session_state.cabinets:
+    fig = draw_layout(st.session_state.cabinets)
+    st.pyplot(fig)
+else:
+    st.info("Add cabinets (standard or custom) using the form or the library sidebar – the diagram will appear here.")
+
+
+# -----------------------------------------------------------------
+# 4️⃣  Generate cutting list (unchanged, just the button)
 # -----------------------------------------------------------------
 if st.session_state.cabinets:
     thickness = st.number_input(
@@ -274,7 +322,7 @@ if st.session_state.cabinets:
                     "cabinet_name": cab.name,
                     "material": cab.material,
                     "cabinet_type": cab.cabinet_type,
-                    "library_id": cab.library_id,   # optional column for your records
+                    "library_id": cab.library_id,
                     **p,
                 }
                 all_pieces.append(entry)
