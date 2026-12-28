@@ -1,0 +1,6 @@
+cabinet_name,material,cabinet_type,part,width,depth,height,quantity
+IKEA Base 60,Melamine,standard,top,600,500,,1
+IKEA Base 60,Melamine,standard,bottom,600,500,,1
+IKEA Base 60,Melamine,standard,back_panel,600,,800,1
+IKEA Base 60,Melamine,standard,left_side,,500,800,1
+IKEA Base 60,Melamine,standard,right_side,,500,800,1
